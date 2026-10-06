@@ -226,9 +226,9 @@ __marimo__/
 !.env.example
 
 # Local Data, Vector Stores & SQLite Databases
-data/
-storage/
-evaldata/
+/data/
+/storage/
+/evaldata/
 *.sqlite3
 *.sqlite3-journal
 *.db
@@ -260,6 +260,9 @@ refactor1.md
 skills-lock.json
 project
 evaldata
+docs/
+handoff/
+PROJECT_UNDERSTANDING/
 
 
 # Node / Frontend dependencies & builds

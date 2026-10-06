@@ -15,12 +15,32 @@ export interface GradeInfo {
   criteria?: Record<string, any>;
 }
 
+export interface ScratchpadStep {
+  iteration?: number;
+  thought?: string;
+  tool_name?: string;
+  tool_args?: Record<string, any>;
+  observation?: string;
+}
+
+export interface RoutingInfo {
+  intent?: string;
+  modalities?: string[];
+  complexity?: string;
+  subqueries?: string[];
+}
+
 export interface Message {
   id?: number | string;
   role: 'user' | 'assistant' | 'system';
   content: string;
   citations?: Citation[];
   grade?: GradeInfo | null;
+  routing?: RoutingInfo;
+  react_iterations?: number;
+  scratchpad?: ScratchpadStep[];
+  warnings?: string[];
+  degraded_state?: boolean;
   created_at?: string;
 }
 
@@ -61,12 +81,11 @@ export interface QueryResponse {
   answer: string;
   citations: Citation[];
   context?: string;
-  routing?: {
-    intent?: string;
-    modalities?: string[];
-    complexity?: string;
-    subqueries?: string[];
-  };
+  routing?: RoutingInfo;
   grade?: GradeInfo | null;
   chat_id?: string;
+  react_iterations?: number;
+  scratchpad?: ScratchpadStep[];
+  warnings?: string[];
+  degraded_state?: boolean;
 }

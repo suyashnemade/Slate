@@ -63,6 +63,10 @@ class QueryResponse(BaseModel):
     routing: Optional[Dict[str, Any]] = None
     grade: Optional[Dict[str, Any]] = None
     chat_id: Optional[str] = None
+    react_iterations: Optional[int] = 0
+    scratchpad: Optional[List[Dict[str, Any]]] = None
+    warnings: Optional[List[str]] = None
+    degraded_state: Optional[bool] = False
 
 
 class EvaluationRequest(BaseModel):
@@ -144,6 +148,10 @@ def query_project_endpoint(project_id: str, req: QueryRequest):
         routing=res.get("routing"),
         grade=res.get("grade"),
         chat_id=res.get("chat_id"),
+        react_iterations=res.get("react_iterations", 0),
+        scratchpad=res.get("scratchpad", []),
+        warnings=res.get("warnings", []),
+        degraded_state=res.get("degraded_state", False),
     )
 
 

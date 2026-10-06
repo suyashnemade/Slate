@@ -239,6 +239,11 @@ export default function App() {
         content: response.answer,
         citations: response.citations,
         grade: response.grade,
+        routing: response.routing,
+        react_iterations: response.react_iterations,
+        scratchpad: response.scratchpad,
+        warnings: response.warnings,
+        degraded_state: response.degraded_state,
         created_at: new Date().toISOString(),
       };
 

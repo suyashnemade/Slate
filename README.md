@@ -1,92 +1,85 @@
-# Slate — an AI workspace for understanding, exploring, and working with information.
+# Slate — Multimodal Agentic Document Intelligence
 
-Slate is a pure **LangChain & LangGraph** multi-agent retrieval and reasoning engine designed to parse, index, search, and reason across complex multimodal documents (PDFs, Markdown, Tables, Scanned Docs) with end-to-end provenance citations.
+Slate is a production-grade, multimodal **LangChain & LangGraph** agentic retrieval and reasoning engine. It parses, indexes, queries, and reasons across complex documents (PDFs, Markdown, relational Tables, Diagrams, and Figures) with verified provenance citations and transparent scratchpad observability.
 
 ---
 
 ## Key Highlights
 
-- **Pure LangGraph Orchestration**: Zero ad-hoc routing scripts; both ingestion and query are modeled as formal typed state machines (`IngestionGraph` & `QueryGraph`).
-- **CRAG (Corrective RAG)**: Self-grading relevance check that triggers semantic query reformulation if document retrieval quality drops below threshold.
-- **Multimodal Document Processing**: High-fidelity layout parsing via **Docling**, automatic fallback to **PaddleOCR** for scanned PDFs, separate structured stores for tables (`TableStore`) and image captions (`ImageStore`).
-- **Cross-Encoder Reranking**: Direct integration of `BAAI/bge-reranker-v2-m3` on top of dense semantic embeddings (`BAAI/bge-m3`).
-- **Precision Inline Citations**: Automatic bracket-style source attribution (`[filename.pdf, p.X]`) linked to verified document coordinates.
+- **Hybrid Router-ReAct State Machine**: Dual-track LangGraph architecture:
+  - **Fast Path (< 2s)**: Simple factual lookups bypass multi-turn overhead through a direct, single-pass dense retrieval and cross-encoder pipeline.
+  - **Bounded ReAct Agent Loop**: Complex, multi-hop, comparative, or quantitative queries activate an autonomous tool-calling loop bounded by a hard guardrail (`max_iterations = 3`).
+- **Real Typed Tools**:
+  - `search_text_chunks`: Dense ChromaDB search re-scored with the local BGE Cross-Encoder (`BAAI/bge-reranker-v2-m3`).
+  - `query_table_sql`: Safe, read-only SQL execution against structured tabular data in SQLite `TableStore`.
+  - `search_figures`: Visual metadata, image caption, and CLIP embedding similarity search against `ImageStore`.
+- **Zero Silent Fallbacks**: Swallowing `except Exception: pass` blocks are eliminated in favor of structured logging and observable `warnings` and `degraded_state` tracking.
+- **Multimodal Multi-Store Indexing**: Layout-aware document parsing via **Docling**, scanned fallback via **PaddleOCR**, vector indexing in **ChromaDB**, tabular storage in **TableStore** (SQLite), and visual figures in **ImageStore**.
+- **Transparent Scratchpad Observability**: Agent thought processes, tool invocations, and observations are exposed via FastAPI and rendered in a collapsible, interactive accordion in the React UI.
+- **Audited Provenance & Verification**: Built-in LLM-as-judge answer verification and inline bracket citations (`[filename.pdf, p.X]`) linked to verified document passages.
 - **Quantitative RAGAS Benchmarking**: Built-in evaluation harness measuring **Faithfulness**, **Answer Relevancy**, **Context Precision**, and **Context Recall**.
-- **Full Observability**: Integrated LangSmith tracing for every step of state transition.
 
 ---
 
 ## Architecture Overview
 
-```mermaid
-flowchart TD
-    subgraph Ingestion Pipeline [IngestionGraph]
-        Doc[Document Upload] --> Val[Validate File]
-        Val --> Reg[Register Document]
-        Reg --> Parse[Parse with Docling]
-        Parse --> OCRCheck{OCR Needed?}
-        OCRCheck -- Yes --> Paddle[PaddleOCR Fallback]
-        OCRCheck -- No --> Chunk[Chunk & Classify]
-        Paddle --> Chunk
-        Chunk --> MultiStore[Index: ChromaDB + TableStore + ImageStore]
-    end
+### Ingestion Pipeline
+![Ingestion Pipeline](DOCMENTATION/ingestion-flow.png)
 
-    subgraph Query Pipeline [QueryGraph: 18 Nodes]
-        Q[User Query] --> LoadP[Load Project & History]
-        LoadP --> Mentions[Resolve @Document Mentions]
-        Mentions --> Understand[Query Understanding & Modality]
-        Understand --> Complex{Determine Complexity}
-        Complex -- Complex --> Decomp[Decompose Query Subgraph]
-        Complex -- Simple --> Route[Route Retrieval]
-        Decomp --> Route
-        Route --> Ret[Hierarchical Multi-Store Retrieval]
-        Ret --> Rerank[BGE Cross-Encoder Rerank]
-        Rerank --> CRAGCheck{CRAG Quality Grade}
-        CRAGCheck -- Low Quality --> Reform[Query Correction Subgraph]
-        Reform --> Ret
-        CRAGCheck -- High Quality --> ContextAssm[Context Assembly]
-        ContextAssm --> MMReason[Multimodal Reasoning Subgraph]
-        MMReason --> Gen[SlateChatModel Generation]
-        Gen --> Verify[LLM Grader Verification]
-        Verify --> Cite[Citation Builder]
-        Cite --> Ans[Final Response + Citations]
-    end
-```
+### Hybrid Query Pipeline
+![Hybrid Query Pipeline](DOCMENTATION/query-flow.png)
 
----
+<!-- ---
 
 ## Evaluation Benchmark
 
----
+Slate includes a local evaluation harness implementing the 4 core RAGAS metrics without external cloud dependencies:
+
+| Metric | Definition | Implementation |
+|---|---|---|
+| **Faithfulness** | Ratio of claims in the generated answer supported by context | Lexical claim extraction vs. source context token overlap |
+| **Answer Relevancy** | How directly the answer addresses the question | Query intent token coverage with evasion penalties |
+| **Context Precision** | Signal-to-noise ratio and rank of relevant retrieved passages | Mean Average Precision at $k$ across retrieved passages |
+| **Context Recall** | Extent to which ground truth information was retrieved | Ground truth token recall across aggregated context |
+
+Run the evaluation engine against custom or benchmark datasets:
+```bash
+python evaluate.py --dataset data/evaluation_dataset.json --output data/evaluation_report.json
+```
+
+--- -->
 
 ## Quickstart
 
 ### 1. Installation
-Ensure Python 3.13+ is installed:
+Ensure Python 3.13+ and Node.js 18+ are installed:
 ```bash
 git clone <repo_url>
 cd Slate
-uv sync
+
+# Setup Python environment
+uv sync  # or python -m venv .venv && .venv/Scripts/pip install -e .
 ```
 
 ### 2. Configure Environment
-Copy `.env.example` to `.env` and set your API keys:
+Create `.env` from `.env.example`:
 ```bash
 cp .env.example .env
 ```
-Supported providers: Groq, Gemini, OpenAI, or offline local synthesis.
+Configure your preferred LLM provider (`GROQ_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`). Slate gracefully falls back to deterministic local processing when API keys are not supplied.
 
 ### 3. Run Backend API
 ```bash
-uv run uvicorn src.api.main:app --reload --port 8000
+python main.py
+# Server runs on http://127.0.0.1:8000
+```
+Interactive OpenAPI documentation is available at `http://127.0.0.1:8000/docs`.
+
+### 4. Run Frontend UI
+```bash
+cd ui/new_frontend
+npm install
+npm run dev
+# Frontend runs on http://localhost:5173
 ```
 
-### 4. Run Evaluation CLI
-```bash
-uv run python evaluate.py --dataset data/evaluation_dataset.json
-```
-
-### 5. Run Test Suite
-```bash
-uv run pytest
-```

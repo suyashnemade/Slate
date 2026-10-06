@@ -48,6 +48,10 @@ def test_ingestion_and_query_flow(client: TestClient):
     assert len(q_data["citations"]) >= 1
     assert "routing" in q_data
     assert "grade" in q_data
+    assert "react_iterations" in q_data
+    assert "scratchpad" in q_data
+    assert "warnings" in q_data
+    assert "degraded_state" in q_data
 
     # Cleanup project
     del_resp = client.delete(f"/api/projects/{proj_id}")

@@ -88,9 +88,21 @@ class RagasEvaluator:
         return round(min(1.0, token_ratio), 3)
 
     @classmethod
-    def compute_context_precision(cls, retrieved_chunks: List[str], ground_truth: str) -> float:
+    def compute_context_precision(
+        cls,
+        retrieved_chunks: Optional[List[str]] = None,
+        ground_truth: str = "",
+        context: Optional[str] = None,
+    ) -> float:
         import re
-        if not retrieved_chunks:
+        chunks = retrieved_chunks
+        if chunks is None:
+            if context:
+                chunks = [c.strip() for c in context.split("\n\n") if c.strip()]
+            else:
+                chunks = []
+
+        if not chunks:
             return 0.0
         if not ground_truth.strip():
             return 1.0
@@ -101,7 +113,7 @@ class RagasEvaluator:
 
         # Calculate precision at k with rank weighting
         relevant_flags = []
-        for chunk in retrieved_chunks:
+        for chunk in chunks:
             chunk_words = set(re.findall(r"\b\w+\b", chunk.lower()))
             overlap = len(chunk_words.intersection(gt_words))
             relevant_flags.append(overlap >= max(1, len(gt_words) // 3))
@@ -120,11 +132,17 @@ class RagasEvaluator:
         return round(sum(precisions) / len(precisions), 3) if precisions else 0.0
 
     @classmethod
-    def compute_context_recall(cls, retrieved_context: str, ground_truth: str) -> float:
+    def compute_context_recall(
+        cls,
+        retrieved_context: Optional[str] = None,
+        ground_truth: str = "",
+        context: Optional[str] = None,
+    ) -> float:
         import re
+        ctx = retrieved_context if retrieved_context is not None else (context or "")
         if not ground_truth.strip():
             return 1.0
-        if not retrieved_context.strip():
+        if not ctx.strip():
             return 0.0
 
         stopwords = {"the", "is", "are", "was", "were", "for", "in", "of", "to", "a", "an", "have", "has", "had"}
@@ -132,7 +150,7 @@ class RagasEvaluator:
         if not gt_tokens:
             return 1.0
 
-        ctx_words = set(re.findall(r"\b\w+\b", retrieved_context.lower()))
+        ctx_words = set(re.findall(r"\b\w+\b", ctx.lower()))
         recalled = 0
         for g in gt_tokens:
             stem = g[:4] if len(g) >= 4 else g

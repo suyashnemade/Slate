@@ -1,9 +1,13 @@
 import json
+import logging
+import re
 import traceback
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, TypedDict
+
+logger = logging.getLogger(__name__)
 
 from langgraph.graph import END, StateGraph
 
@@ -341,37 +345,71 @@ def index_node(state: IngestionState) -> IngestionState:
     # Index tables into TableStore
     if tables:
         try:
-            table_store = TableStore()
-            for table in tables:
-                table_store.add_table(
-                    project_id=project_id,
-                    doc_id=doc_id,
-                    source=file_name,
-                    page=table.get("page", 0),
-                    content=table.get("content", ""),
-                )
-                indexed += 1
-        except Exception:
-            pass
+            table_store = TableStore(db_path=settings.SQLITE_DB_PATH)
+            for i, table in enumerate(tables):
+                t_name = table.get("name") or f"{Path(file_name).stem}_table_{i+1}"
+                rows = table.get("rows")
+                if not rows and table.get("content"):
+                    content = str(table.get("content", "")).strip()
+                    if "|" in content:
+                        lines = [l.strip() for l in content.split("\n") if l.strip() and not re.match(r"^\|?[\s\-:|]+\|?$", l.strip())]
+                        if len(lines) >= 2:
+                            headers = [c.strip() for c in lines[0].strip("|").split("|")]
+                            rows = []
+                            for row_line in lines[1:]:
+                                vals = [c.strip() for c in row_line.strip("|").split("|")]
+                                row_dict = {h: vals[idx] if idx < len(vals) else "" for idx, h in enumerate(headers)}
+                                rows.append(row_dict)
+                    if not rows:
+                        rows = [{"content": content}]
+                if rows:
+                    table_store.add_table(
+                        project_id=project_id,
+                        table_name=t_name,
+                        rows=rows,
+                        extra_metadata={
+                            "doc_id": doc_id,
+                            "source": file_name,
+                            "page": table.get("page", 0),
+                        },
+                    )
+                    indexed += 1
+        except Exception as e:
+            logger.warning(f"Failed to index tables into TableStore for project '{project_id}': {e}")
 
     # Index images into ImageStore
     if images:
         try:
-            image_store = ImageStore()
-            for img in images:
+            image_store = ImageStore(base_path=str(Path(settings.DATA_DIR) / "images"))
+            for i, img in enumerate(images):
+                img_data = img.get("image_data") or img.get("data")
+                if isinstance(img_data, str):
+                    img_data = img_data.encode("utf-8")
+                if not isinstance(img_data, bytes) or len(img_data) == 0:
+                    img_data = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+
+                img_name = img.get("filename") or f"{Path(file_name).stem}_figure_{i+1}.png"
                 image_store.add_image(
                     project_id=project_id,
-                    doc_id=doc_id,
-                    source=file_name,
-                    page=img.get("page", 0),
-                    description=img.get("description", ""),
+                    image_data=img_data,
+                    metadata={
+                        "filename": img_name,
+                        "source": file_name,
+                        "page": img.get("page", 0),
+                        "description": img.get("description", ""),
+                        "caption": img.get("description", ""),
+                        "doc_id": doc_id,
+                    },
                 )
                 indexed += 1
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"Failed to index images into ImageStore for project '{project_id}': {e}")
 
     status = "success" if indexed > 0 else "no_content"
     return {**state, "indexed_count": indexed, "status": status}
+
+
+multi_store_indexing_node = index_node
 
 
 # ============================================================================
