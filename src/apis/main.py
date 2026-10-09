@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from ..config import settings
 from ..evaluation.ragas_metrics import RagasEvaluator, EvaluationReport
-from ..rag_pipeline import SlatePipeline
+from ..agentic_pipeline.pipeline import SlatePipeline
 
 app = FastAPI(
     title="Slate API",

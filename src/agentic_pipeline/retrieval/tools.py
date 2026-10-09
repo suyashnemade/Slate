@@ -14,11 +14,11 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 from langchain_core.tools import StructuredTool
 
-from ..config import settings
-from ..storage.chroma_store import ChromaStore
-from ..storage.reranker import BGEReranker
-from ..storage.table_store import TableStore
-from ..storage.image_store import ImageStore
+from ...config import settings
+from ...storage.chroma_store import ChromaStore
+from ...storage.reranker import BGEReranker
+from ...storage.table_store import TableStore
+from ...storage.image_store import ImageStore
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +68,6 @@ def execute_search_text_chunks(
             return "Error: Search query cannot be empty."
 
         store = chroma_store or ChromaStore()
-        # Retrieve extra candidates from dense search to allow reranker to pick the best
         fetch_k = max(top_k * 3, 10)
         docs = store.query(project_id=project_id, query_text=query.strip(), top_k=fetch_k)
 
@@ -86,7 +85,6 @@ def execute_search_text_chunks(
                 "metadata": d.metadata,
             })
 
-        # Apply BGE cross-encoder reranker
         engine = reranker or BGEReranker.get_instance()
         reranked = engine.rerank(query=query.strip(), candidates=candidates, top_k=top_k)
 
@@ -133,7 +131,6 @@ def execute_query_table_sql(
             schema = store.get_schema_summary(project_id=project_id)
             return f"Error: sql_query cannot be empty. Available tables schema:\n{schema}"
 
-        # Guardrails: Read-only verification
         normalized = clean_query.upper()
         if not (normalized.startswith("SELECT") or normalized.startswith("WITH")):
             return "Error: Security violation. Only read-only SELECT or WITH statements are allowed."
@@ -147,14 +144,12 @@ def execute_query_table_sql(
             if kw in tokens:
                 return f"Error: Security violation. The command '{kw}' is not allowed in read-only queries."
 
-        # Execute query
         store = table_store or TableStore()
         rows = store.execute_sql(clean_query, max_rows=50)
 
         if not rows:
             return "Query executed successfully, but returned 0 rows."
 
-        # Format rows into Markdown table
         headers = list(rows[0].keys())
         header_line = "| " + " | ".join(headers) + " |"
         sep_line = "| " + " | ".join(["---"] * len(headers)) + " |"
@@ -209,7 +204,6 @@ def execute_search_figures(
 
         store = image_store or ImageStore()
 
-        # Step 1: Search metadata and captions
         metadata_results = []
         try:
             metadata_results = store.search_by_metadata_or_caption(
@@ -220,7 +214,6 @@ def execute_search_figures(
         except Exception as e:
             logger.debug(f"ImageStore metadata search skipped or failed: {e}")
 
-        # Step 2: Search via CLIP embeddings if available
         clip_results = []
         try:
             clip_results = store.search_by_text(
@@ -231,7 +224,6 @@ def execute_search_figures(
         except Exception as e:
             logger.debug(f"ImageStore CLIP search skipped or failed: {e}")
 
-        # Deduplicate and combine results
         seen_ids = set()
         combined: List[Dict[str, Any]] = []
 

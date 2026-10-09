@@ -1,7 +1,6 @@
 import pytest
 from pathlib import Path
-from src.ingestion.loader import DocumentLoader
-from src.ingestion.chunker import DocumentChunker
+from src.naive_pipeline.ingestion import DocumentLoader, DocumentChunker
 
 
 def test_load_text_string():

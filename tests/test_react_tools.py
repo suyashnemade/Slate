@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 import pytest
 
-from src.agentic_pipeline.tools import (
+from src.agentic_pipeline.retrieval.tools import (
     search_text_chunks,
     query_table_sql,
     search_figures,
@@ -19,8 +19,7 @@ from src.agentic_pipeline.tools import (
 from src.storage.chroma_store import ChromaStore
 from src.storage.table_store import TableStore
 from src.storage.image_store import ImageStore
-from src.ingestion.chunker import DocumentChunker
-from src.ingestion.loader import DocumentLoader
+from src.naive_pipeline.ingestion import DocumentLoader, DocumentChunker
 
 
 # ============================================================================

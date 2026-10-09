@@ -242,6 +242,8 @@ __marimo__/
 .codex/
 .code-review-graph/
 .impeccable/
+.kilo/
+.scratch/
 CLAUDE.md
 DESIGN.md
 GEMINI.md
@@ -263,7 +265,7 @@ evaldata
 docs/
 handoff/
 PROJECT_UNDERSTANDING/
-
+opencode.jsonc
 
 # Node / Frontend dependencies & builds
 node_modules/

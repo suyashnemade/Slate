@@ -3,7 +3,7 @@ Integration tests verifying TableStore and ImageStore indexing via multi_store_i
 """
 import pytest
 from pathlib import Path
-from src.graphs.ingestion.graph import multi_store_indexing_node, IngestionState
+from src.agentic_pipeline.ingestion.ingestion_graph import multi_store_indexing_node, IngestionState
 from src.storage.table_store import TableStore
 from src.storage.image_store import ImageStore
 from src.config import settings

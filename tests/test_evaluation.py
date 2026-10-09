@@ -61,3 +61,23 @@ def test_ragas_dataset_report():
     assert report.total_queries == 1
     assert report.overall_score > 0.0
     assert report.mean_faithfulness > 0.0
+
+
+def test_naive_pipeline_answer_query_parity(tmp_path):
+    from src.naive_pipeline.pipeline import NaiveRAGPipeline
+    from src.storage.chroma_store import ChromaStore
+
+    store = ChromaStore(persist_dir=str(tmp_path / "chroma_naive_eval"))
+    pipeline = NaiveRAGPipeline(project_id="eval_proj", store=store)
+
+    pipeline.ingest_text("Paris is the capital of France.", project_id="eval_proj")
+    res = pipeline.answer_query(
+        project_id="eval_proj",
+        query="What is the capital of France?",
+        top_k=2
+    )
+
+    assert "answer" in res
+    assert "context" in res
+    assert res["project_id"] == "eval_proj"
+    assert res["pipeline_type"] == "naive_linear"

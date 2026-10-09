@@ -3,8 +3,8 @@ End-to-end integration test exercising IngestionGraph, QueryGraph, Multi-Store, 
 """
 import pytest
 from pathlib import Path
-from src.graphs.ingestion.graph import IngestionGraph
-from src.graphs.query.graph import QueryGraph
+from src.agentic_pipeline.ingestion.ingestion_graph import IngestionGraph
+from src.agentic_pipeline.retrieval.retrieval_graph import QueryGraph
 from src.storage.chroma_store import ChromaStore
 from src.storage.document_registry import DocumentRegistry
 from src.storage.chat_store import ChatStore

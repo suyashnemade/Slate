@@ -14,7 +14,6 @@ from langgraph.graph import END, StateGraph
 from ...config import settings
 from ...storage.chroma_store import ChromaStore
 from ...storage.document_registry import DocumentRegistry
-from ...storage.hybrid_store import HybridStore
 from ...storage.image_store import ImageStore
 from ...storage.table_store import TableStore
 

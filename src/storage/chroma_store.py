@@ -3,9 +3,12 @@ from typing import Any, Dict, List, Optional
 import chromadb
 from chromadb.config import Settings as ChromaSettings
 
+from typing import TYPE_CHECKING
 from ..config import settings
-from ..ingestion.chunker import DocumentChunk
 from .embeddings import EmbeddingService
+
+if TYPE_CHECKING:
+    from ..naive_pipeline.ingestion import DocumentChunk
 
 
 class SearchResult:
@@ -67,7 +70,7 @@ class ChromaStore:
             embedding_function=self.embedding_fn,
         )
 
-    def add_chunks(self, project_id: str, chunks: List[DocumentChunk]) -> int:
+    def add_chunks(self, project_id: str, chunks: List[Any]) -> int:
         if not chunks:
             return 0
 
@@ -99,11 +102,11 @@ class ChromaStore:
         if count == 0:
             return []
 
-        n_results = min(k, count)
+        limit = min(k, count)
 
         query_args: Dict[str, Any] = {
             "query_texts": [query_text],
-            "n_results": n_results,
+            "n_results": limit,
         }
         if where:
             query_args["where"] = where

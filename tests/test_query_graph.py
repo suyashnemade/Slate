@@ -2,7 +2,7 @@
 Unit tests for the 18-node QueryGraph state machine and subgraphs.
 """
 import pytest
-from src.graphs.query.graph import (
+from src.agentic_pipeline.retrieval.retrieval_graph import (
     load_project,
     resolve_document_mentions,
     query_understanding,
@@ -10,9 +10,9 @@ from src.graphs.query.graph import (
     context_assembly,
     citation_builder,
     QueryGraph,
+    QueryDecompositionSubgraph,
+    QueryCorrectionSubgraph,
 )
-from src.graphs.subgraphs.query_decomposition_subgraph import QueryDecompositionSubgraph
-from src.graphs.subgraphs.query_correction_subgraph import QueryCorrectionSubgraph
 
 
 def test_query_understanding_and_mentions():
@@ -82,7 +82,7 @@ def test_complex_query_routes_to_react_loop():
 
 def test_react_guardrail_hard_cap_at_3():
     """Verify that the ReAct loop hard-caps at 3 iterations even if tool action is requested."""
-    from src.graphs.query.graph import agent_reasoning, should_continue_react
+    from src.agentic_pipeline.retrieval.retrieval_graph import agent_reasoning, should_continue_react
 
     # Test agent_reasoning clamps at 3
     state_at_limit = {
@@ -107,7 +107,7 @@ def test_react_guardrail_hard_cap_at_3():
 
 def test_execute_tool_node_accumulates_scratchpad_and_evidence():
     """Verify execute_tool_node increments iterations, appends observations, and parses evidence."""
-    from src.graphs.query.graph import execute_tool_node
+    from src.agentic_pipeline.retrieval.retrieval_graph import execute_tool_node
 
     initial_state = {
         "project_id": "test_exec_node",

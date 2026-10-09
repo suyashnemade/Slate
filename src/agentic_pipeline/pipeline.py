@@ -1,18 +1,19 @@
 """
-Slate Pipeline: Unified interface for Slate multimodal agentic RAG system.
+Slate Agentic Pipeline: Unified interface for Slate multimodal agentic RAG system.
 Integrates IngestionGraph and QueryGraph into a cohesive facade.
 """
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
 import httpx
 
-from .config import settings
-from .graphs.ingestion.graph import IngestionGraph
-from .graphs.query.graph import QueryGraph
-from .storage.chroma_store import ChromaStore
-from .storage.hybrid_store import HybridStore
-from .storage.document_registry import DocumentRegistry
-from .storage.chat_store import ChatStore
+from ..config import settings
+from ..storage.chroma_store import ChromaStore
+from ..storage.document_registry import DocumentRegistry
+from ..storage.chat_store import ChatStore
+
+if TYPE_CHECKING:
+    from .ingestion.ingestion_graph import IngestionGraph
+    from .retrieval.retrieval_graph import QueryGraph
 
 
 class SlatePipeline:
@@ -20,12 +21,19 @@ class SlatePipeline:
 
     def __init__(
         self,
-        ingestion_graph: Optional[IngestionGraph] = None,
-        query_graph: Optional[QueryGraph] = None,
+        ingestion_graph: Optional[Any] = None,
+        query_graph: Optional[Any] = None,
         store: Optional[ChromaStore] = None,
     ):
-        self.ingestion_graph = ingestion_graph or IngestionGraph()
-        self.query_graph = query_graph or QueryGraph()
+        if ingestion_graph is None:
+            from .ingestion.ingestion_graph import IngestionGraph
+            ingestion_graph = IngestionGraph()
+        if query_graph is None:
+            from .retrieval.retrieval_graph import QueryGraph
+            query_graph = QueryGraph()
+
+        self.ingestion_graph = ingestion_graph
+        self.query_graph = query_graph
         self.store = store or ChromaStore()
         self.registry = DocumentRegistry()
         self.chat_store = ChatStore()
@@ -50,7 +58,6 @@ class SlatePipeline:
         extra_metadata: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Ingests raw text directly into project storage."""
-        # Simple text chunking and indexing
         doc_id = self.registry.register_document(
             project_id=project_id,
             filename=source_name,
@@ -58,8 +65,7 @@ class SlatePipeline:
             file_type="text/plain",
             file_size=len(text.encode("utf-8")),
         )
-        from .ingestion.loader import LoadedDocument
-        from .ingestion.chunker import DocumentChunker
+        from ..naive_pipeline.ingestion import LoadedDocument, DocumentChunker
         chunker = DocumentChunker()
         doc = LoadedDocument(content=text, metadata={"source": source_name, "project_id": project_id})
         chunks = chunker.split_documents([doc], project_id=project_id)
@@ -90,5 +96,4 @@ class SlatePipeline:
         )
 
 
-# Backward compatibility alias
-DocMindPipeline = SlatePipeline
+

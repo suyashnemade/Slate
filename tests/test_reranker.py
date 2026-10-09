@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import MagicMock, patch
 from src.storage.reranker import BGEReranker
-from src.graphs.query.graph import reranking, QueryState
+from src.agentic_pipeline.retrieval.retrieval_graph import reranking, QueryState
 
 
 def test_bge_reranker_candidates_scoring():
@@ -64,7 +64,7 @@ def test_graph_reranking_node_handles_error_with_warning_and_degraded_state():
     }
 
     # Force BGEReranker to fail
-    with patch("src.graphs.query.graph.BGEReranker.get_instance", side_effect=RuntimeError("Model crashed")):
+    with patch("src.agentic_pipeline.retrieval.graph.BGEReranker.get_instance", side_effect=RuntimeError("Model crashed")):
         new_state = reranking(state)
 
     assert "reranked_evidence" in new_state

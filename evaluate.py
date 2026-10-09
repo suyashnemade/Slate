@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 from tabulate import tabulate
 
-from src.graphs.query.graph import QueryGraph
+from src.agentic_pipeline.retrieval.retrieval_graph import QueryGraph
+from src.naive_pipeline.pipeline import NaiveRAGPipeline
 from src.evaluation.ragas_metrics import RagasEvaluator
 
 
@@ -29,22 +30,8 @@ def load_dataset(dataset_path: str):
         raise ValueError(f"Unsupported format: {p.suffix}")
 
 
-def run_evaluation(dataset_path: str, project_id: str = "default", output_path: str = None, top_k: int = 4):
-    print(f"\n=======================================================")
-    print(f"   SLATE — RAGAS BENCHMARK EVALUATION ENGINE")
-    print(f"=======================================================")
-    print(f"Target Dataset: {dataset_path}")
-    print(f"Project Scope:  {project_id}\n")
-
-    dataset = load_dataset(dataset_path)
-    # Support list of items or dictionary wrapper
-    samples = dataset.get("test_cases", dataset) if isinstance(dataset, dict) else dataset
-
-    print(f"Loaded {len(samples)} evaluation test cases. Running through QueryGraph pipeline...")
-    
-    query_graph = QueryGraph()
+def evaluate_engine(engine_name: str, engine_instance, samples, project_id: str, top_k: int):
     results = []
-
     table_data = []
 
     for idx, sample in enumerate(samples, 1):
@@ -52,8 +39,8 @@ def run_evaluation(dataset_path: str, project_id: str = "default", output_path: 
         query = sample.get("query") or sample.get("question") or ""
         ground_truth = sample.get("ground_truth") or sample.get("expected_answer") or ""
 
-        # Run Slate Query Graph
-        response = query_graph.answer_query(
+        # Run pipeline
+        response = engine_instance.answer_query(
             project_id=project_id,
             query=query,
             top_k=top_k,
@@ -91,7 +78,6 @@ def run_evaluation(dataset_path: str, project_id: str = "default", output_path: 
             f"{avg_score:.2f}"
         ])
 
-    # Summary
     n = max(1, len(results))
     mean_f = sum(r["faithfulness"] for r in results) / n
     mean_rel = sum(r["answer_relevancy"] for r in results) / n
@@ -109,27 +95,85 @@ def run_evaluation(dataset_path: str, project_id: str = "default", output_path: 
         f"{overall_avg:.2f}"
     ])
 
+    print(f"\n--- Results for Engine: {engine_name.upper()} ---")
     headers = ["ID", "Faithful", "Relevancy", "Precision", "Recall", "Avg"]
     print(tabulate(table_data, headers=headers, tablefmt="simple"))
+
+    return {
+        "engine": engine_name,
+        "overall_summary": {
+            "faithfulness": round(mean_f, 3),
+            "answer_relevancy": round(mean_rel, 3),
+            "context_precision": round(mean_prec, 3),
+            "context_recall": round(mean_rec, 3),
+            "overall_score": round(overall_avg, 3)
+        },
+        "item_results": results
+    }
+
+
+def run_evaluation(
+    dataset_path: str,
+    project_id: str = "default",
+    output_path: str = None,
+    top_k: int = 4,
+    engine: str = "agentic"
+):
+    print(f"\n=======================================================")
+    print(f"   SLATE — RAGAS BENCHMARK EVALUATION ENGINE")
+    print(f"=======================================================")
+    print(f"Target Dataset: {dataset_path}")
+    print(f"Project Scope:  {project_id}")
+    print(f"Engine(s):      {engine}\n")
+
+    dataset = load_dataset(dataset_path)
+    samples = dataset.get("test_cases", dataset) if isinstance(dataset, dict) else dataset
+    print(f"Loaded {len(samples)} evaluation test cases.\n")
+
+    engines_to_run = []
+    if engine in ("agentic", "both"):
+        engines_to_run.append(("agentic", QueryGraph()))
+    if engine in ("naive", "both"):
+        engines_to_run.append(("naive", NaiveRAGPipeline()))
+
+    all_engine_summaries = {}
+    for name, instance in engines_to_run:
+        summary = evaluate_engine(name, instance, samples, project_id, top_k)
+        all_engine_summaries[name] = summary
+
+    # If running both, print comparison table
+    if len(engines_to_run) > 1:
+        comp_table = []
+        for name, summary in all_engine_summaries.items():
+            s = summary["overall_summary"]
+            comp_table.append([
+                name.upper(),
+                f"{s['faithfulness']:.3f}",
+                f"{s['answer_relevancy']:.3f}",
+                f"{s['context_precision']:.3f}",
+                f"{s['context_recall']:.3f}",
+                f"{s['overall_score']:.3f}"
+            ])
+        print(f"\n=======================================================")
+        print(f"   SIDE-BY-SIDE BENCHMARK COMPARISON")
+        print(f"=======================================================")
+        headers = ["Engine", "Faithful", "Relevancy", "Precision", "Recall", "Overall"]
+        print(tabulate(comp_table, headers=headers, tablefmt="github"))
 
     if output_path:
         out = {
             "dataset": dataset_path,
+            "engine": engine,
             "total_samples": len(samples),
-            "overall_summary": {
-                "faithfulness": round(mean_f, 3),
-                "answer_relevancy": round(mean_rel, 3),
-                "context_precision": round(mean_prec, 3),
-                "context_recall": round(mean_rec, 3),
-                "overall_score": round(overall_avg, 3)
-            },
-            "item_results": results
+            "results": all_engine_summaries,
         }
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=2)
         print(f"\nSaved evaluation report to: {output_path}")
 
-    return overall_avg
+    # Return primary engine overall score
+    primary_name = engines_to_run[0][0]
+    return all_engine_summaries[primary_name]["overall_summary"]["overall_score"]
 
 
 if __name__ == "__main__":
@@ -138,11 +182,13 @@ if __name__ == "__main__":
     parser.add_argument("--project-id", type=str, default="default", help="Project ID to evaluate against")
     parser.add_argument("--output", type=str, default="data/evaluation_report.json", help="Path to write report JSON")
     parser.add_argument("--top-k", type=int, default=4, help="Retriever top_k")
+    parser.add_argument("--engine", type=str, choices=["agentic", "naive", "both"], default="agentic", help="RAG engine to evaluate")
     args = parser.parse_args()
 
     run_evaluation(
         dataset_path=args.dataset,
         project_id=args.project_id,
         output_path=args.output,
-        top_k=args.top_k
+        top_k=args.top_k,
+        engine=args.engine
     )

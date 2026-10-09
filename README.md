@@ -24,10 +24,10 @@ Slate is a production-grade, multimodal **LangChain & LangGraph** agentic retrie
 ## Architecture Overview
 
 ### Ingestion Pipeline
-![Ingestion Pipeline](DOCMENTATION/ingestion-flow.png)
+![Ingestion Pipeline](DOCUMENTATION/images/ingestion-flow.png)
 
 ### Hybrid Query Pipeline
-![Hybrid Query Pipeline](DOCMENTATION/query-flow.png)
+![Hybrid Query Pipeline](DOCUMENTATION/images/query-flow.png)
 
 <!-- ---
 

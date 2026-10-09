@@ -26,7 +26,6 @@ class SlateChatModel(BaseChatModel):
         run_manager: Optional[CallbackManagerForLLMRun] = None,
         **kwargs: Any,
     ) -> ChatResult:
-        # Build prompt or messages dict
         formatted_messages = []
         for m in messages:
             role = "user"
@@ -110,7 +109,6 @@ class SlateChatModel(BaseChatModel):
                 pass
 
         # 4. Graceful offline/local fallback response
-        last_msg = messages[-1].content if messages else ""
         offline_text = (
             f"Based on the provided document context, here is the answer: "
             f"The documents discuss the requested topic. (Offline generation: configure GROQ_API_KEY, "
@@ -122,7 +120,3 @@ class SlateChatModel(BaseChatModel):
 
 def get_chat_model() -> BaseChatModel:
     return SlateChatModel()
-
-
-# Backward compatibility alias
-DocMindChatModel = SlateChatModel

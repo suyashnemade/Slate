@@ -1,38 +1,27 @@
 """
 Agentic Pipeline Package for Slate.
-Houses all LangGraph state machines, multi-agent subgraphs, CRAG feedback loops, and self-reflection nodes.
+Encapsulates multimodal LangGraph state machines, ReAct tools, and unified pipeline.
 """
-
-from .tools import (
+from .retrieval.tools import (
     search_text_chunks,
     query_table_sql,
     search_figures,
     create_react_tools,
     CallableStructuredTool,
 )
-
-
-def __getattr__(name: str):
-    if name == "QueryGraph":
-        from ..graphs.query.graph import QueryGraph
-        return QueryGraph
-    if name == "QueryState":
-        from ..graphs.query.graph import QueryState
-        return QueryState
-    if name == "IngestionGraph":
-        from ..graphs.ingestion.graph import IngestionGraph
-        return IngestionGraph
-    if name == "IngestionState":
-        from ..graphs.ingestion.graph import IngestionState
-        return IngestionState
-    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
-
+from .pipeline import SlatePipeline
+from .ingestion.ingestion_graph import IngestionGraph, build_ingestion_graph
+from .retrieval.retrieval_graph import QueryGraph, build_query_graph
+from .retrieval.chat_model import SlateChatModel, get_chat_model
 
 __all__ = [
-    "QueryGraph",
-    "QueryState",
+    "SlatePipeline",
     "IngestionGraph",
-    "IngestionState",
+    "build_ingestion_graph",
+    "QueryGraph",
+    "build_query_graph",
+    "SlateChatModel",
+    "get_chat_model",
     "search_text_chunks",
     "query_table_sql",
     "search_figures",

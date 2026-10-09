@@ -16,12 +16,7 @@ from ...storage.reranker import BGEReranker
 from ...storage.table_store import TableStore
 from ...storage.image_store import ImageStore
 from ...evaluation.grader import LLMGrader
-from ..subgraphs.retrieval_subgraph import build_retrieval_subgraph, SearchResult
-from ..subgraphs.citation_subgraph import build_citation_subgraph
-from ..subgraphs.reasoning_subgraph import ReasoningSubgraph
-from ..subgraphs.query_decomposition_subgraph import QueryDecompositionSubgraph
-from ..subgraphs.query_correction_subgraph import QueryCorrectionSubgraph
-from ...agentic_pipeline.tools import (
+from .tools import (
     create_react_tools,
     search_text_chunks,
     query_table_sql,
@@ -221,33 +216,94 @@ def determine_complexity(state: QueryState) -> QueryState:
     return {**state, "complexity": "complex" if is_complex else "simple"}
 
 
-def query_decomposition(state: QueryState) -> QueryState:
-    """Decompose complex queries into subqueries."""
-    query = state.get("query", "")
-    complexity = state.get("complexity", "simple")
-    warnings = list(state.get("warnings", []))
-    degraded = state.get("degraded_state", False)
+class QueryDecompositionSubgraph:
+    """Helper that breaks complex multi-hop queries into atomic sub-questions."""
 
-    if complexity == "simple":
-        return {**state, "subqueries": [query]}
+    def decompose(self, query: str) -> List[str]:
+        try:
+            llm = get_chat_model()
+            system_prompt = (
+                "You are an expert query decomposition assistant for an advanced RAG system. "
+                "Break complex, multi-hop, or comparative questions into 2 to 4 simple, "
+                "self-contained sub-queries that can be retrieved independently.\n"
+                "Return ONLY the sub-queries, one per line. If the query is already simple, return only the original query."
+            )
+            messages = [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=f"Query: {query}"),
+            ]
+            response = llm.invoke(messages)
+            lines = [line.strip().lstrip("-*0123456789. ") for line in response.content.split("\n") if line.strip()]
+            subqueries = [l for l in lines if len(l) > 8]
+            if subqueries:
+                return subqueries[:4]
+        except Exception:
+            pass
+        return [query]
 
-    try:
-        subgraph = QueryDecompositionSubgraph()
-        subqueries = subgraph.decompose(query)
-        if subqueries and len(subqueries) > 1:
-            return {**state, "subqueries": subqueries}
-    except Exception as e:
-        logger.warning(f"Query decomposition failed: {e}")
-        warnings.append(f"Query decomposition failed: {e}")
-        return {**state, "subqueries": [query], "warnings": warnings, "degraded_state": True}
 
-    return {**state, "subqueries": [query]}
+class QueryCorrectionSubgraph:
+    """Helper that reformulates search queries when evidence quality is low."""
+
+    def correct(self, query: str) -> str:
+        try:
+            llm = get_chat_model()
+            system_prompt = (
+                "You are an expert search query optimization assistant in a Corrective RAG (CRAG) system. "
+                "The previous query failed to retrieve sufficient high-quality evidence from the knowledge base.\n"
+                "Reformulate the query into a more specific, keyword-dense search query. "
+                "Return ONLY the reformulated query text, nothing else."
+            )
+            messages = [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=f"Original Query: {query}"),
+            ]
+            response = llm.invoke(messages)
+            corrected = response.content.strip().strip('"\'')
+            if corrected and len(corrected) > 5:
+                return corrected
+        except Exception:
+            pass
+        return query
 
 
-def query_router(state: QueryState) -> QueryState:
-    """Route query to appropriate retrieval strategy based on modalities."""
-    # Already handled by modality detection in query_understanding
-    return state
+class ReasoningSubgraph:
+    """Helper performing modality-specific vision and tabular context enhancement."""
+
+    def reason(self, query: str, context: str, modalities: List[str]) -> str:
+        llm = get_chat_model()
+        insights = []
+        if "tables" in modalities:
+            try:
+                prompt = (
+                    f"Analyze the following document context specifically focusing on tables and quantitative metrics.\n"
+                    f"Context: {context[:3000]}\n"
+                    f"Question: {query}\n"
+                    f"Extract exact numbers, headers, and row comparisons relevant to answering the question concisely."
+                )
+                res = llm.invoke([HumanMessage(content=prompt)])
+                if res.content.strip():
+                    insights.append(f"### Tabular Analysis\n{res.content.strip()}")
+            except Exception:
+                pass
+
+        if "images" in modalities:
+            try:
+                prompt = (
+                    f"Analyze the following figure/chart captions and visual annotations in the context.\n"
+                    f"Context: {context[:3000]}\n"
+                    f"Question: {query}\n"
+                    f"Provide the key visual takeaways and structural relations shown."
+                )
+                res = llm.invoke([HumanMessage(content=prompt)])
+                if res.content.strip():
+                    insights.append(f"### Visual & Diagram Insights\n{res.content.strip()}")
+            except Exception:
+                pass
+
+        if insights:
+            return context + "\n\n" + "\n\n".join(insights)
+        return context
 
 
 def hierarchical_retrieval(state: QueryState) -> QueryState:
@@ -821,7 +877,6 @@ def build_query_graph() -> StateGraph:
     graph.add_node("determine_complexity", determine_complexity)
 
     # Fast Path nodes
-    graph.add_node("query_router", query_router)
     graph.add_node("hierarchical_retrieval", hierarchical_retrieval)
     graph.add_node("reranking", reranking)
     graph.add_node("crag", crag)
@@ -851,13 +906,12 @@ def build_query_graph() -> StateGraph:
         "determine_complexity",
         should_continue_complexity,
         {
-            "simple": "query_router",
+            "simple": "hierarchical_retrieval",
             "complex": "agent_reasoning",
         },
     )
 
     # Fast Path flow
-    graph.add_edge("query_router", "hierarchical_retrieval")
     graph.add_edge("hierarchical_retrieval", "reranking")
     graph.add_edge("reranking", "crag")
     graph.add_conditional_edges(

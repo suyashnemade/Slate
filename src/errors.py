@@ -21,9 +21,6 @@ class SlateError(Exception):
         return f"{self.__class__.__name__}: {self.message}"
 
 
-# Backward compatibility alias
-DocMindError = SlateError
-
 
 class ValidationError(SlateError):
     """Raised when input validation fails."""
