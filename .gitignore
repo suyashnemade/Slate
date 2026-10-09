@@ -266,7 +266,7 @@ docs/
 handoff/
 PROJECT_UNDERSTANDING/
 opencode.jsonc
-
+.scratch\two_track_architecture
 # Node / Frontend dependencies & builds
 node_modules/
 **/node_modules/
